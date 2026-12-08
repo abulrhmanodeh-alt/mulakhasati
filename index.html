@@ -36,6 +36,12 @@ header h1{font-size:clamp(30px,5vw,46px)}header p{margin:.4em 0 0;color:#d6eee2;
 .search input{flex:1 1 240px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px 14px;min-height:48px}
 .btn{background:var(--g);color:#fff;border:0;border-radius:12px;padding:12px 22px;font-weight:700;min-height:48px}
 .btn:disabled{opacity:.5}
+.src2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.src2 button{text-align:start;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;padding:14px;transition:transform .15s}
+.src2 button:hover{transform:translateY(-2px)}
+.src2 button b{display:block;font-size:17px}.src2 button span{color:var(--mut);font-size:14px}
+.src2 button[aria-pressed=true]{border-color:var(--g);background:var(--g2)}
+@media(max-width:600px){.src2{grid-template-columns:minmax(0,1fr)}}
 .recent{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .recent button{border:0;background:var(--g2);color:var(--ink);border-radius:99px;padding:6px 12px;font-size:14px;min-height:36px}
 .note{font-size:14px;border-radius:12px;padding:10px 14px;margin-top:12px}
@@ -83,7 +89,13 @@ footer{text-align:center;color:var(--mut);font-size:14px;padding:20px 0 110px}
   <div class="chips" id="grades"></div>
   <div class="step"><span class="num">2</span>اختر المادة</div>
   <div class="chips" id="subjects"></div>
-  <div class="step"><span class="num">3</span>اكتب اسم الدرس</div>
+  <div class="step"><span class="num">3</span>من أين تريد الملخص؟</div>
+  <div class="src2" id="srcs">
+    <button type="button" data-s="teacher" aria-pressed="true"><b>ملخصات المعلم</b><span>ملخصات PDF رفعها معلموك، مع تاريخ رفعها</span></button>
+    <button type="button" data-s="ai" aria-pressed="false"><b>ملخصات الذكاء الاصطناعي</b><span>ملخص فوري من المصادر السعودية المختصة</span></button>
+  </div>
+  <div class="note warn hide" id="aiWarn">معلومات الإنترنت أحيانًا غير دقيقة، لكنها من المصادر السعودية المختصة (عين، كتبي، مدرستي، واجباتي). قارنها بكتابك.</div>
+  <div class="step"><span class="num">4</span>اكتب اسم الدرس</div>
   <form class="search" id="sForm"><input id="lesson" list="lessons" placeholder="مثال: الخلية وحدة بناء الكائن الحي" autocomplete="off"><datalist id="lessons"></datalist><button class="btn" id="go">ابحث</button></form>
   <div class="recent" id="recent"></div>
 </div>
@@ -113,7 +125,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm=s=>String(s||"").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ").trim();
 const toast=t=>{const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2400)};
-let st={g:null,s:null};try{Object.assign(st,JSON.parse(localStorage.getItem("mk")||"{}"))}catch(e){}
+let st={g:null,s:null,src:"teacher"};try{Object.assign(st,JSON.parse(localStorage.getItem("mk")||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem("mk",JSON.stringify(st))}catch(e){}};
 
 let cache={key:"",rows:[]};
@@ -121,11 +133,13 @@ async function rows(){const key=st.g+"|"+st.s;if(cache.key===key)return cache.ro
   const snap=await getDocs(query(collection(db,"summaries"),where("grade","==",st.g)));
   const r=snap.docs.map(d=>({id:d.id,...d.data()})).filter(d=>d.subject===st.s);cache={key,rows:r};return r}
 async function fillLessons(){if(!st.g||!st.s)return;try{const L=await rows();$("lessons").innerHTML=[...new Set(L.map(d=>d.lesson))].map(x=>`<option value="${esc(x)}">`).join("")}catch(e){}}
-const upd=()=>{const s=document.querySelectorAll(".panel .step"),d=[!!st.g,!!st.s,!!$("lesson").value.trim()];s.forEach((x,i)=>x.classList.toggle("done",d[i]));$("prog").style.width=(d.filter(Boolean).length/3*100)+"%"};
+const upd=()=>{const s=document.querySelectorAll(".panel .step"),d=[!!st.g,!!st.s,true,!!$("lesson").value.trim()];s.forEach((x,i)=>x.classList.toggle("done",d[i]));$("prog").style.width=(d.filter(Boolean).length/4*100)+"%"};
 const chips=(el,arr,key)=>{el.innerHTML=arr.map((x,i)=>`<button class="chip" data-v="${x}" aria-pressed="${st[key]===x}">${key==="s"?`<span class="d" style="background:${COL[i]}"></span>`:""}${x}</button>`).join("");
   el.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;st[key]=b.dataset.v;save();chips(el,arr,key);upd();fillLessons()}};
 chips($("grades"),GR,"g");chips($("subjects"),SUB,"s");upd();fillLessons();
 $("lesson").oninput=upd;
+const setSrc=()=>{for(const b of $("srcs").children)b.setAttribute("aria-pressed",b.dataset.s===st.src);$("aiWarn").classList.toggle("hide",st.src!=="ai")};
+$("srcs").onclick=e=>{const b=e.target.closest("button");if(!b)return;st.src=b.dataset.s;save();setSrc();toast(st.src==="ai"?"المصدر: ملخصات الذكاء الاصطناعي":"المصدر: ملخصات المعلم")};setSrc();
 
 let RC=[];try{RC=JSON.parse(localStorage.getItem("mkR")||"[]")}catch(e){}
 const recent=()=>$("recent").innerHTML=RC.map(r=>`<button type="button">${esc(r)}</button>`).join("");recent();
@@ -140,6 +154,10 @@ const card=d=>`<div class="item"><div class="pdf">PDF</div><div><h3>${esc(d.less
 $("sForm").onsubmit=async e=>{e.preventDefault();const res=$("res"),q=$("lesson").value.trim();
   if(!st.g||!st.s)return toast("اختر الصف والمادة أولًا");
   if(q)addRecent(q);res.scrollIntoView({behavior:"smooth",block:"start"});
+  if(st.src==="ai"){if(!q)return toast("اكتب اسم الدرس");
+    res.innerHTML=`<h2>ملخص الذكاء الاصطناعي: ${esc(q)}</h2><div class="ai" id="aiOut">«الملخص» يبحث في المصادر السعودية…</div><div class="src" id="aiSrc"></div><div class="note warn">معلومات الإنترنت أحيانًا غير دقيقة، لكنها من المصادر السعودية المختصة. قارنها بكتابك.</div>`;
+    $("go").disabled=true;try{const r=await aiSum(q);$("aiOut").textContent=r.text;if(r.sources.length)$("aiSrc").innerHTML="المصادر: "+srcLinks(r.sources)}catch(err){$("aiOut").textContent=err.message||"تعذّر إعداد الملخص."}
+    $("go").disabled=false;return}
   res.innerHTML=`<div class="list"><div class="skel"></div><div class="skel"></div></div>`;
   try{cache.key="";const base=await rows();let L=base,byAI=false;
     if(q){const n=norm(q);L=base.filter(d=>norm(d.lesson).includes(n)||n.includes(norm(d.lesson)))}
@@ -169,14 +187,16 @@ addEventListener("keydown",e=>{if(e.key==="Escape")$("drawer").classList.add("hi
 $("dForm").onsubmit=async e=>{e.preventDefault();const q=$("dQ").value.trim(),out=$("dOut");dCtx();out.classList.remove("hide");$("dSrc").innerHTML="";
   if(!q)return out.textContent="اكتب اسم الدرس.";if(!st.g||!st.s)return out.textContent="اختر صفك ومادتك من الصفحة أولًا.";
   out.textContent="«الملخص» يبحث في المصادر السعودية…";$("dGo").disabled=true;
-  try{const r=await askGemini(`أنت معلم سعودي خبير. اكتب ملخصًا لدرس «${q}» من مادة «${st.s}» للصف «${st.g}» وفق مناهج وزارة التعليم في المملكة العربية السعودية (الطبعة الحالية).
-ابحث واعتمد فقط على المصادر السعودية الرسمية والمختصة: منصة عين (ien.edu.sa)، كتبي، منصة مدرستي، موقع واجباتي، ووزارة التعليم (moe.gov.sa). لا تضف معلومات من مناهج دول أخرى.
-إن لم يكن الدرس في منهج هذا الصف والمادة فقل ذلك واقترح أقرب درس.
-الصيغة: نص عربي بلا Markdown ولا نجوم. «الفكرة الرئيسة:» ثم «أهم النقاط:» بنقاط تبدأ بـ «•» ثم «مفاهيم ومصطلحات:» ثم «مثال» إن ناسب ثم «أسئلة للمراجعة:» ثلاثة أسئلة. لا يتجاوز 350 كلمة.`,{search:true});
+  try{const r=await aiSum(q);
     out.textContent=r.text;
-    if(r.sources.length)$("dSrc").innerHTML="المصادر: "+r.sources.slice(0,5).map(s=>s.uri.startsWith("https://")?`<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title||"مصدر")}</a>`:"").join(" · ")}
+    if(r.sources.length)$("dSrc").innerHTML="المصادر: "+srcLinks(r.sources)}
   catch(err){out.textContent=err.message||"تعذّر إعداد الملخص."}
   $("dGo").disabled=false};
+const srcLinks=a=>a.slice(0,5).map(s=>s.uri.startsWith("https://")?`<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title||"مصدر")}</a>`:"").join(" · ");
+function aiSum(q){return askGemini(`أنت معلم سعودي خبير. اكتب ملخصًا لدرس «${q}» من مادة «${st.s}» للصف «${st.g}» وفق مناهج وزارة التعليم في المملكة العربية السعودية (الطبعة الحالية).
+ابحث واعتمد فقط على المصادر السعودية الرسمية والمختصة: منصة عين (ien.edu.sa)، كتبي، منصة مدرستي، موقع واجباتي، ووزارة التعليم (moe.gov.sa). لا تضف معلومات من مناهج دول أخرى.
+إن لم يكن الدرس في منهج هذا الصف والمادة فقل ذلك واقترح أقرب درس.
+الصيغة: نص عربي بلا Markdown ولا نجوم. «الفكرة الرئيسة:» ثم «أهم النقاط:» بنقاط تبدأ بـ «•» ثم «مفاهيم ومصطلحات:» ثم «مثال» إن ناسب ثم «أسئلة للمراجعة:» ثلاثة أسئلة. لا يتجاوز 350 كلمة.`,{search:true})}
 </script>
 </body>
 </html>
