@@ -11,7 +11,7 @@ export const firebaseConfig = {
 // مفتاح Gemini المجاني من https://aistudio.google.com/apikey
 // قيّد المفتاح في Google Cloud على نطاق موقعك (HTTP referrers) حتى لا يُستخدم من مكان آخر.
 export const GEMINI_KEY = "";
-export const GEMINI_MODEL = "gemini-2.5-flash";
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export const SCHOOL = "متوسطة إبراهيم العبدالوهاب";
 export const GRADES = ["أول متوسط", "ثاني متوسط", "ثالث متوسط"];
