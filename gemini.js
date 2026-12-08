@@ -20,12 +20,14 @@ export async function askGemini(prompt, { search = false, json = false } = {}) {
   if (!key) { keyP = null; throw new Error("«الملخص» غير مفعّل بعد: أضف مفتاح Gemini من إعدادات موقع المعلم."); }
   const body = { contents: [{ role: "user", parts: [{ text: prompt }] }] };
   if (json) body.generationConfig = { responseMimeType: "application/json" };
+  // البحث في Google غير متاح في الحصة المجانية، فنطلب مباشرة ونعيد المحاولة إذا كان الخادم مشغولًا
   let r;
-  if (search) {
-    // البحث في Google قد لا يكون ضمن الحصة المجانية؛ عندها نكمل بدون بحث
-    r = await call(key, { ...body, tools: [{ google_search: {} }] });
-    if (r.status === 429 || r.status === 400 || r.status === 403) r = await call(key, body);
-  } else r = await call(key, body);
+  for (let i = 0; i < 3; i++) {
+    r = await call(key, body);
+    if (r.status !== 503 && r.status !== 500) break;
+    await new Promise(ok => setTimeout(ok, 1500 * (i + 1)));
+  }
+  if (r.status === 503 || r.status === 500) throw new Error("خدمة الذكاء الاصطناعي مشغولة الآن، حاول بعد دقيقة.");
   if (r.status === 429) throw new Error("طلبات كثيرة على «الملخص»، حاول بعد دقيقة.");
   if (!r.ok) throw new Error("تعذّر إعداد الملخص. حاول مرة أخرى.");
   const d = await r.json();
